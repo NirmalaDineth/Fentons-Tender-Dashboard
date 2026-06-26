@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Fentons Tender Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f6f8;
+  --surface:#ffffff;
+  --surface2:#f0f2f5;
+  --border:#e2e5ea;
+  --text:#0f1117;
+  --text2:#52565e;
+  --text3:#9299a3;
+  --accent:#1a56db;
+  --accent-bg:#eff4ff;
+  --accent-text:#1a56db;
+  --success:#057a55;
+  --success-bg:#def7ec;
+  --warning:#92400e;
+  --warning-bg:#fef3c7;
+  --danger:#c81e1e;
+  --danger-bg:#fde8e8;
+  --radius:8px;
+  --radius-lg:14px;
+  --shadow:0 1px 3px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:0 4px 12px rgba(0,0,0,0.1),0 2px 4px rgba(0,0,0,0.05);
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+
+/* AUTH */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:2.5rem;width:100%;max-width:420px;box-shadow:var(--shadow-md)}
+.auth-logo{display:flex;align-items:center;gap:10px;margin-bottom:2rem}
+.auth-logo-icon{width:38px;height:38px;background:var(--accent);border-radius:var(--radius);display:flex;align-items:center;justify-content:center}
+.auth-logo-icon svg{width:20px;height:20px;fill:white}
+.auth-logo-text{font-size:16px;font-weight:600;color:var(--text)}
+.auth-logo-sub{font-size:12px;color:var(--text3)}
+.auth-title{font-size:20px;font-weight:600;margin-bottom:6px}
+.auth-sub{font-size:13px;color:var(--text2);margin-bottom:1.75rem}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;font-weight:500;color:var(--text2);margin-bottom:5px}
+.field input{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius);font-size:14px;font-family:'Inter',sans-serif;color:var(--text);background:var(--surface);transition:border-color .15s}
+.field input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(26,86,219,.1)}
+.btn-primary{width:100%;padding:10px;background:var(--accent);color:white;border:none;border-radius:var(--radius);font-size:14px;font-weight:500;cursor:pointer;font-family:'Inter',sans-serif;transition:background .15s}
+.btn-primary:hover{background:#1447c0}
+.auth-msg{font-size:13px;text-align:center;margin-top:14px;color:var(--text2)}
+.auth-msg a{color:var(--accent);cursor:pointer;text-decoration:none;font-weight:500}
+.alert{padding:10px 12px;border-radius:var(--radius);font-size:13px;margin-bottom:14px}
+.alert.error{background:var(--danger-bg);color:var(--danger)}
+.alert.success{background:var(--success-bg);color:var(--success)}
+
+/* APP LAYOUT */
+.app{display:none;min-height:100vh;flex-direction:column}
+.app.show{display:flex}
+.navbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 1.5rem;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.navbar-left{display:flex;align-items:center;gap:12px}
+.nav-logo{width:30px;height:30px;background:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.nav-logo svg{width:16px;height:16px;fill:white}
+.nav-title{font-size:15px;font-weight:600;color:var(--text)}
+.nav-right{display:flex;align-items:center;gap:8px}
+.nav-user{font-size:12px;color:var(--text3)}
+.btn-sm{padding:6px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text2);font-size:12px;font-weight:500;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s}
+.btn-sm:hover{background:var(--surface2);color:var(--text)}
+.btn-sm.accent{background:var(--accent);color:white;border-color:var(--accent)}
+.btn-sm.accent:hover{background:#1447c0}
+
+.main{flex:1;padding:1.5rem;max-width:1100px;width:100%;margin:0 auto}
+
+/* TABS */
+.tab-bar{display:flex;gap:2px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:3px;margin-bottom:1.5rem;width:fit-content}
+.tab{padding:6px 14px;font-size:13px;font-weight:500;color:var(--text2);background:none;border:none;border-radius:6px;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s}
+.tab.active{background:var(--accent);color:white}
+
+/* PAGE */
+.page{display:none}
+.page.active{display:block}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+.card-title{font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:1rem}
+
+/* METRICS */
+.metric-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:1rem}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem;box-shadow:var(--shadow)}
+.metric-label{font-size:11px;color:var(--text3);font-weight:500;margin-bottom:6px}
+.metric-val{font-size:24px;font-weight:600;color:var(--text);line-height:1}
+.metric-sub{font-size:11px;color:var(--text3);margin-top:4px}
+
+/* TABLE */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+th{text-align:left;font-size:11px;color:var(--text3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px;color:var(--text);border-bottom:1px solid var(--border);overflow:hidden;text-overflow:ellipsis}
+tr:last-child td{border-bottom:none}
+tr.ours{background:var(--accent-bg)}
+tr:hover{background:var(--surface2)}
+tr.ours:hover{background:#e4edff}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px;white-space:nowrap}
+.badge.win{background:var(--success-bg);color:var(--success)}
+.badge.us{background:var(--accent-bg);color:var(--accent-text)}
+.badge.rank2{background:var(--warning-bg);color:var(--warning)}
+.badge.other{background:var(--surface2);color:var(--text3);border:1px solid var(--border)}
+
+/* INSIGHTS */
+.insight{padding:10px 14px;border-radius:var(--radius);margin-bottom:8px;font-size:13px;line-height:1.6;border-left:3px solid transparent}
+.insight.good{background:var(--success-bg);color:#065f46;border-left-color:#059669}
+.insight.warn{background:var(--warning-bg);color:#78350f;border-left-color:#d97706}
+.insight.info{background:var(--accent-bg);color:#1e40af;border-left-color:#3b82f6}
+
+/* FORM */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.form-grid.cols3{grid-template-columns:2fr 1fr 1fr}
+.form-grid.single{grid-template-columns:1fr}
+.form-field{display:flex;flex-direction:column;gap:4px}
+.form-field label{font-size:12px;font-weight:500;color:var(--text2)}
+.form-field input,.form-field select,.form-field textarea{font-family:'Inter',sans-serif;font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;width:100%;transition:border-color .15s}
+.form-field input:focus,.form-field select:focus,.form-field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(26,86,219,.1)}
+.form-field textarea{resize:vertical;min-height:72px}
+.btn-ghost{background:none;border:1px dashed var(--border);border-radius:var(--radius);padding:8px 14px;font-size:13px;color:var(--text3);cursor:pointer;font-family:'Inter',sans-serif;width:100%;margin-top:4px;transition:all .15s}
+.btn-ghost:hover{background:var(--surface2);color:var(--text);border-style:solid}
+.btn-danger-sm{background:none;border:1px solid var(--border);border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text3);flex-shrink:0;transition:all .15s}
+.btn-danger-sm:hover{border-color:var(--danger);color:var(--danger);background:var(--danger-bg)}
+.company-block{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+.actions-row{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
+
+/* ACCESS */
+.access-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.access-item:last-child{border-bottom:none}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--accent-bg);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--accent);flex-shrink:0}
+.access-email{font-size:13px;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis}
+.role-pill{font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px}
+.role-editor{background:#ede9fe;color:#5b21b6}
+.role-viewer{background:var(--surface2);color:var(--text3);border:1px solid var(--border)}
+
+/* EMPTY */
+.empty{text-align:center;padding:3rem 1rem;color:var(--text3)}
+.empty svg{width:40px;height:40px;margin:0 auto 12px;opacity:.3}
+.empty p{font-size:13px}
+
+@media(max-width:600px){
+  .form-grid{grid-template-columns:1fr}
+  .form-grid.cols3{grid-template-columns:1fr}
+  .metric-val{font-size:18px}
+}
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div class="auth-wrap" id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+      </div>
+      <div>
+        <div class="auth-logo-text">Fentons Tender Dashboard</div>
+        <div class="auth-logo-sub">Hayleys Fentons — Special Projects</div>
+      </div>
+    </div>
+
+    <div id="login-form">
+      <h2 class="auth-title">Sign in</h2>
+      <p class="auth-sub">Use your company email to access the dashboard.</p>
+      <div id="auth-alert"></div>
+      <div class="field"><label>Email</label><input type="email" id="login-email" placeholder="you@hayleys.com"/></div>
+      <div class="field"><label>Password</label><input type="password" id="login-pass" placeholder="••••••••"/></div>
+      <button class="btn-primary" onclick="signIn()">Sign in</button>
+      <p class="auth-msg">No account? <a onclick="showSignup()">Request access</a></p>
+    </div>
+
+    <div id="signup-form" style="display:none">
+      <h2 class="auth-title">Request access</h2>
+      <p class="auth-sub">Create your account. An admin will assign your role.</p>
+      <div id="signup-alert"></div>
+      <div class="field"><label>Full name</label><input type="text" id="signup-name" placeholder="Your name"/></div>
+      <div class="field"><label>Email</label><input type="email" id="signup-email" placeholder="you@hayleys.com"/></div>
+      <div class="field"><label>Password</label><input type="password" id="signup-pass" placeholder="Min. 6 characters"/></div>
+      <button class="btn-primary" onclick="signUp()">Create account</button>
+      <p class="auth-msg">Already have an account? <a onclick="showLogin()">Sign in</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app" id="app">
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="nav-logo">
+        <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+      </div>
+      <span class="nav-title">Fentons Tender Dashboard</span>
+    </div>
+    <div class="nav-right">
+      <span class="nav-user" id="nav-email"></span>
+      <span class="nav-user" id="nav-role-badge" style="background:var(--accent-bg);color:var(--accent);padding:2px 8px;border-radius:20px;font-weight:500"></span>
+      <button class="btn-sm" onclick="signOut()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="main">
+    <div class="tab-bar">
+      <button class="tab active" onclick="switchTab('dashboard')">Dashboard</button>
+      <button class="tab" onclick="switchTab('entry')" id="tab-entry">Edit data</button>
+      <button class="tab" onclick="switchTab('access')" id="tab-access">Access</button>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="metric-row" id="metric-row">
+        <div class="metric"><div class="metric-label">Status</div><div class="metric-val" style="font-size:14px;color:var(--text3)">No data yet</div><div class="metric-sub">Add a tender to begin</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Company comparison</div>
+        <div class="table-wrap"><table id="comp-table">
+          <thead><tr><th style="width:22%">Company</th><th style="width:15%">Total price</th><th style="width:12%">Tech score</th><th style="width:11%">Rank</th><th>Unit prices</th></tr></thead>
+          <tbody id="comp-body"><tr><td colspan="5" style="text-align:center;color:var(--text3);padding:2rem">No tender data yet.</td></tr></tbody>
+        </table></div>
+      </div>
+      <div class="card" id="chart-card" style="display:none">
+        <div class="card-title">Price comparison</div>
+        <div style="position:relative;width:100%;height:220px"><canvas id="priceChart" role="img" aria-label="Bar chart comparing total tender prices"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Automated analysis</div>
+        <div id="insights"><p style="font-size:13px;color:var(--text3)">Add tender data to see insights.</p></div>
+      </div>
+    </div>
+
+    <!-- ENTRY -->
+    <div class="page" id="page-entry">
+      <div class="card">
+        <div class="card-title">Project info</div>
+        <div class="form-grid">
+          <div class="form-field"><label>Project name</label><input id="e-pname" placeholder="Mannar Wind Power Project"/></div>
+          <div class="form-field"><label>Client</label><input id="e-client" placeholder="Ceylon Electricity Board"/></div>
+          <div class="form-field"><label>Tender reference</label><input id="e-ref" placeholder="CEB/RE/2024/001"/></div>
+          <div class="form-field"><label>Currency</label>
+            <select id="e-currency"><option>USD</option><option>LKR</option><option>EUR</option></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Unit price columns</div>
+        <p style="font-size:12px;color:var(--text3);margin-bottom:12px">Define what unit prices you want to compare across companies.</p>
+        <div id="unit-col-rows"></div>
+        <button class="btn-ghost" onclick="addUnitCol()">+ Add unit price column</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Companies and bids</div>
+        <div id="company-rows"></div>
+        <button class="btn-ghost" onclick="addCompany()">+ Add company</button>
+        <div class="actions-row">
+          <button class="btn-sm accent" onclick="saveData()">Save and update dashboard</button>
+          <button class="btn-sm" onclick="loadSample()">Load sample data</button>
+        </div>
+        <p id="save-msg" style="font-size:12px;color:var(--success);margin-top:8px;display:none">Saved successfully!</p>
+      </div>
+    </div>
+
+    <!-- ACCESS -->
+    <div class="page" id="page-access">
+      <div class="card">
+        <div class="card-title">Add person</div>
+        <div class="form-grid">
+          <div class="form-field"><label>Email address</label><input type="email" id="a-email" placeholder="colleague@hayleys.com"/></div>
+          <div class="form-field"><label>Role</label>
+            <select id="a-role">
+              <option value="editor">Editor — can view and edit</option>
+              <option value="viewer">Viewer — view only</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn-sm accent" onclick="addAccess()">Add person</button>
+        <p id="access-msg" style="font-size:12px;color:var(--success);margin-top:8px;display:none"></p>
+      </div>
+      <div class="card">
+        <div class="card-title">People with access</div>
+        <div id="access-list"><p style="font-size:13px;color:var(--text3)">Loading...</p></div>
+      </div>
+      <div class="card" style="background:var(--warning-bg);border-color:#fcd34d">
+        <p style="font-size:12px;color:var(--warning)"><strong>Note:</strong> Access management requires a Supabase backend. See the setup guide (README.md) for instructions on configuring your database.</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── SUPABASE CONFIG ──────────────────────────────────────────
+// Replace these with your actual Supabase project values after setup
+const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+let supabase = null;
+let currentUser = null;
+let currentRole = 'viewer';
+let chartInst = null;
+
+// ── INIT ────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  if (SUPABASE_URL === 'YOUR_SUPABASE_URL') {
+    // Demo mode — no Supabase connected yet
+    showDemoMode();
+    return;
+  }
+  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    currentUser = session.user;
+    await loadUserRole();
+    showApp();
+  }
+});
+
+function showDemoMode() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').classList.add('show');
+  document.getElementById('nav-email').textContent = 'demo@hayleys.com';
+  document.getElementById('nav-role-badge').textContent = 'Editor';
+  currentRole = 'editor';
+  setupRoleUI();
+  const saved = localStorage.getItem('ftd_data');
+  if (saved) applyData(JSON.parse(saved));
+  renderDashboard();
+}
+
+// ── AUTH ────────────────────────────────────────────────────
+function showSignup(){ document.getElementById('login-form').style.display='none'; document.getElementById('signup-form').style.display='block'; }
+function showLogin(){ document.getElementById('signup-form').style.display='none'; document.getElementById('login-form').style.display='block'; }
+
+async function signIn() {
+  if (!supabase) return;
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
+  if (error) { showAlert('auth-alert', error.message, 'error'); return; }
+  currentUser = data.user;
+  await loadUserRole();
+  showApp();
+}
+
+async function signUp() {
+  if (!supabase) return;
+  const name = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim();
+  const pass = document.getElementById('signup-pass').value;
+  if (!name||!email||pass.length<6) { showAlert('signup-alert','Fill all fields. Password min 6 chars.','error'); return; }
+  const { error } = await supabase.auth.signUp({ email, password: pass, options: { data: { full_name: name } } });
+  if (error) { showAlert('signup-alert', error.message, 'error'); return; }
+  showAlert('signup-alert','Account created! Check your email to confirm, then sign in.','success');
+}
+
+async function signOut() {
+  if (supabase) await supabase.auth.signOut();
+  location.reload();
+}
+
+async function loadUserRole() {
+  if (!supabase||!currentUser) return;
+  const { data } = await supabase.from('user_roles').select('role').eq('user_id', currentUser.id).single();
+  currentRole = data?.role || 'viewer';
+}
+
+function showApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').classList.add('show');
+  document.getElementById('nav-email').textContent = currentUser?.email || '';
+  document.getElementById('nav-role-badge').textContent = currentRole.charAt(0).toUpperCase()+currentRole.slice(1);
+  setupRoleUI();
+  loadDataFromDB();
+}
+
+function setupRoleUI() {
+  if (currentRole === 'viewer') {
+    document.getElementById('tab-entry').style.display = 'none';
+    document.getElementById('tab-access').style.display = 'none';
+  }
+}
+
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id);
+  el.className = 'alert ' + type;
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+// ── DATA ────────────────────────────────────────────────────
+let appData = { project:{name:'',client:'',ref:'',currency:'USD'}, unitCols:[], companies:[], access:[] };
+let unitColIds=[], companyIds=[], ourId=null;
+
+async function loadDataFromDB() {
+  if (supabase) {
+    const { data } = await supabase.from('tender_data').select('*').order('created_at', {ascending:false}).limit(1).single();
+    if (data?.payload) { appData = JSON.parse(data.payload); }
+    loadAccessList();
+  } else {
+    const saved = localStorage.getItem('ftd_data');
+    if (saved) appData = JSON.parse(saved);
+  }
+  renderDashboard();
+}
+
+async function saveData() {
+  collectFormData();
+  if (supabase) {
+    await supabase.from('tender_data').upsert({ id: 1, payload: JSON.stringify(appData), updated_at: new Date().toISOString() });
+  } else {
+    localStorage.setItem('ftd_data', JSON.stringify(appData));
+  }
+  renderDashboard();
+  const msg = document.getElementById('save-msg');
+  msg.style.display = 'block';
+  setTimeout(()=>msg.style.display='none', 3000);
+  switchTab('dashboard');
+}
+
+function collectFormData() {
+  appData.project = { name:gv('e-pname'), client:gv('e-client'), ref:gv('e-ref'), currency:gv('e-currency')||'USD' };
+  appData.unitCols = unitColIds.map(uid=>({ id:uid, name:gv('ucn-'+uid)||'Unit price', unit:gv('ucu-'+uid)||'' }));
+  appData.companies = companyIds.map(cid=>({
+    id:cid, name:gv('cn-'+cid)||'Company', total:parseFloat(gv('ct-'+cid))||0,
+    score:parseFloat(gv('cs-'+cid))||0, isOurs:ourId===cid,
+    units:unitColIds.map(uid=>({ colId:uid, val:parseFloat(gv('up-'+cid+'-'+uid))||0 }))
+  }));
+}
+
+function applyData(d) {
+  appData = d;
+  document.getElementById('e-pname').value = d.project?.name||'';
+  document.getElementById('e-client').value = d.project?.client||'';
+  document.getElementById('e-ref').value = d.project?.ref||'';
+  if(d.project?.currency) document.getElementById('e-currency').value = d.project.currency;
+  document.getElementById('unit-col-rows').innerHTML='';
+  document.getElementById('company-rows').innerHTML='';
+  unitColIds=[]; companyIds=[]; ourId=null;
+  (d.unitCols||[]).forEach(col=>{
+    addUnitColWithData(col.id, col.name, col.unit);
+  });
+  (d.companies||[]).forEach(c=>{
+    addCompanyWithData(c);
+  });
+}
+
+// ── UI: UNIT COLS ────────────────────────────────────────────
+function addUnitCol(){ addUnitColWithData(Date.now(),'',''); }
+function addUnitColWithData(id, name, unit) {
+  unitColIds.push(id);
+  const d = document.createElement('div');
+  d.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:8px';
+  d.id='uc-'+id;
+  d.innerHTML=`<input id="ucn-${id}" placeholder="Column name e.g. Turbine supply per unit" value="${name}" style="flex:1;font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);font-family:Inter,sans-serif;color:var(--text);background:var(--surface)"/>
+  <input id="ucu-${id}" placeholder="Unit e.g. USD/kW" value="${unit}" style="width:120px;font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);font-family:Inter,sans-serif;color:var(--text);background:var(--surface)"/>
+  <button class="btn-danger-sm" onclick="removeEl('uc-${id}',unitColIds,${id})">✕</button>`;
+  document.getElementById('unit-col-rows').appendChild(d);
+}
+
+// ── UI: COMPANIES ────────────────────────────────────────────
+function addCompany(){ addCompanyWithData({id:Date.now(),name:'',total:0,score:0,isOurs:false,units:[]}); }
+function addCompanyWithData(c) {
+  const id = c.id;
+  companyIds.push(id);
+  if(c.isOurs) ourId=id;
+  const cols = unitColIds.map(uid=>{
+    const uval = (c.units||[]).find(x=>x.colId===uid);
+    return `<div class="form-field"><label style="font-size:11px">${gv('ucn-'+uid)||'Unit price'}</label><input id="up-${id}-${uid}" value="${uval?.val||''}" placeholder="0" style="font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);font-family:Inter,sans-serif;color:var(--text);background:var(--surface)"/></div>`;
+  }).join('');
+  const d = document.createElement('div');
+  d.className='company-block'; d.id='co-'+id;
+  d.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+    <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text2);cursor:pointer">
+      <input type="checkbox" id="cour-${id}" ${c.isOurs?'checked':''} onchange="setOurs(${id})" style="width:14px;height:14px;cursor:pointer">
+      This is our company (Hayleys Fentons)
+    </label>
+    <button class="btn-danger-sm" onclick="removeEl('co-${id}',companyIds,${id})">✕</button>
+  </div>
+  <div class="form-grid cols3">
+    <div class="form-field"><label>Company name</label><input id="cn-${id}" value="${c.name}" placeholder="Company name" style="font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);font-family:Inter,sans-serif;color:var(--text);background:var(--surface)"/></div>
+    <div class="form-field"><label>Total price</label><input id="ct-${id}" value="${c.total||''}" type="number" placeholder="5000000" style="font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);font-family:Inter,sans-serif;color:var(--text);background:var(--surface)"/></div>
+    <div class="form-field"><label>Tech score (0–100)</label><input id="cs-${id}" value="${c.score||''}" type="number" min="0" max="100" placeholder="85" style="font-size:13px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);font-family:Inter,sans-serif;color:var(--text);background:var(--surface)"/></div>
+  </div>
+  ${cols?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px">${cols}</div>`:''}`;
+  document.getElementById('company-rows').appendChild(d);
+}
+
+function setOurs(id){ companyIds.forEach(cid=>{ const cb=document.getElementById('cour-'+cid); if(cb&&cid!==id) cb.checked=false; }); ourId=document.getElementById('cour-'+id).checked?id:null; }
+function removeEl(elId,arr,id){ const el=document.getElementById(elId); if(el)el.remove(); const i=arr.indexOf(id); if(i>-1)arr.splice(i,1); }
+function gv(id){ const el=document.getElementById(id); return el?el.value.trim():''; }
+
+// ── SAMPLE DATA ──────────────────────────────────────────────
+function loadSample() {
+  const sampleData = {
+    project:{name:'Mannar Wind Power Project',client:'Ceylon Electricity Board',ref:'CEB/RE/2024/001',currency:'USD'},
+    unitCols:[
+      {id:1,name:'Turbine supply (per unit)',unit:'USD/unit'},
+      {id:2,name:'Civil works (per MW)',unit:'USD/MW'}
+    ],
+    companies:[
+      {id:1,name:'Hayleys Fentons (us)',total:18500000,score:87,isOurs:true,units:[{colId:1,val:1250000},{colId:2,val:95000}]},
+      {id:2,name:'Windtech Lanka',total:17200000,score:79,isOurs:false,units:[{colId:1,val:1180000},{colId:2,val:88000}]},
+      {id:3,name:'SolarWind Asia',total:19800000,score:91,isOurs:false,units:[{colId:1,val:1340000},{colId:2,val:102000}]},
+      {id:4,name:'EnerTech Solutions',total:16900000,score:74,isOurs:false,units:[{colId:1,val:1150000},{colId:2,val:82000}]}
+    ]
+  };
+  applyData(sampleData);
+}
+
+// ── DASHBOARD ────────────────────────────────────────────────
+function fmt(n,cur){ return new Intl.NumberFormat('en-US',{style:'currency',currency:cur||'USD',maximumFractionDigits:0}).format(n); }
+
+function renderDashboard() {
+  const d = appData;
+  const cur = d.project?.currency||'USD';
+  const companies = d.companies||[];
+  if (!companies.length) return;
+
+  const sorted = [...companies].sort((a,b)=>a.total-b.total);
+  sorted.forEach((c,i)=>c.rank=i+1);
+  const ours = companies.find(c=>c.isOurs);
+  const winner = sorted[0];
+  const avgScore = companies.reduce((s,c)=>s+c.score,0)/companies.length;
+
+  document.getElementById('metric-row').innerHTML=`
+    <div class="metric"><div class="metric-label">Companies bidding</div><div class="metric-val">${companies.length}</div><div class="metric-sub">${d.project?.ref||'—'}</div></div>
+    <div class="metric"><div class="metric-label">Our rank</div><div class="metric-val">${ours?'#'+ours.rank:'—'}</div><div class="metric-sub">of ${companies.length} bidders</div></div>
+    <div class="metric"><div class="metric-label">Lowest bid</div><div class="metric-val" style="font-size:16px">${fmt(winner.total,cur)}</div><div class="metric-sub">${winner.name}</div></div>
+    <div class="metric"><div class="metric-label">Our bid</div><div class="metric-val" style="font-size:16px">${ours?fmt(ours.total,cur):'—'}</div><div class="metric-sub">${ours?((ours.total-winner.total)/winner.total*100).toFixed(1)+'% vs lowest':'—'}</div></div>
+  `;
+
+  const extraCols = (d.unitCols||[]).slice(0,2);
+  const thead = document.querySelector('#comp-table thead tr');
+  thead.innerHTML=`<th style="width:22%">Company</th><th style="width:15%">Total price</th><th style="width:12%">Tech score</th><th style="width:11%">Rank</th>${extraCols.map(c=>`<th>${c.name}</th>`).join('')}`;
+
+  const tbody = document.getElementById('comp-body');
+  tbody.innerHTML='';
+  sorted.forEach(c=>{
+    const tr=document.createElement('tr');
+    if(c.isOurs) tr.className='ours';
+    const rankBadge=c.rank===1?`<span class="badge win">🏆 Winner</span>`:c.isOurs?`<span class="badge us">#${c.rank} Us</span>`:c.rank===2?`<span class="badge rank2">#${c.rank}</span>`:`<span class="badge other">#${c.rank}</span>`;
+    const unitCells=extraCols.map(col=>{const u=(c.units||[]).find(x=>x.colId===col.id);return `<td>${u&&u.val?fmt(u.val,cur):'—'}</td>`;}).join('');
+    tr.innerHTML=`<td style="font-weight:${c.isOurs?600:400}">${c.name}</td><td>${fmt(c.total,cur)}</td><td>${c.score}/100</td><td>${rankBadge}</td>${unitCells}`;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('chart-card').style.display='block';
+  if(chartInst) chartInst.destroy();
+  const colors = sorted.map(c=>c.isOurs?'#1a56db':'#9299a3');
+  chartInst = new Chart(document.getElementById('priceChart'),{
+    type:'bar',
+    data:{labels:sorted.map(c=>c.name.length>16?c.name.slice(0,15)+'…':c.name),datasets:[{label:'Total bid',data:sorted.map(c=>c.total),backgroundColor:colors,borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' '+fmt(ctx.raw,cur)}}},scales:{y:{ticks:{callback:v=>cur+' '+new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(v)},grid:{color:'rgba(0,0,0,0.05)'}},x:{grid:{display:false}}}}
+  });
+
+  const insights=[];
+  if(ours){
+    const diff=ours.total-winner.total;
+    if(ours.rank===1) insights.push({type:'good',text:`We won this tender with the lowest bid of ${fmt(ours.total,cur)}.`});
+    else insights.push({type:'warn',text:`Our bid was ${fmt(diff,cur)} (${((diff/winner.total)*100).toFixed(1)}%) above the winner — ${winner.name}. Consider reviewing pricing strategy.`});
+    if(ours.score>avgScore) insights.push({type:'good',text:`Our technical score (${ours.score}/100) is above the field average of ${avgScore.toFixed(0)}/100.`});
+    else insights.push({type:'info',text:`Our technical score (${ours.score}/100) is below the field average of ${avgScore.toFixed(0)}/100. Strengthen the technical proposal next time.`});
+  }
+  const spread=((sorted[sorted.length-1].total-sorted[0].total)/sorted[0].total*100).toFixed(0);
+  insights.push({type:'info',text:`Price spread: ${spread}% — from ${fmt(sorted[0].total,cur)} to ${fmt(sorted[sorted.length-1].total,cur)} across all ${companies.length} bidders.`});
+  document.getElementById('insights').innerHTML=insights.map(i=>`<div class="insight ${i.type}">${i.text}</div>`).join('');
+}
+
+// ── ACCESS ───────────────────────────────────────────────────
+let accessList = [{email:'you@hayleys.com',role:'editor',id:'demo'}];
+
+async function loadAccessList() {
+  if(supabase){
+    const {data}=await supabase.from('user_roles').select('*');
+    if(data) accessList=data.map(r=>({id:r.user_id,email:r.email||r.user_id,role:r.role}));
+  }
+  renderAccessList();
+}
+
+function renderAccessList(){
+  const list=document.getElementById('access-list');
+  if(!accessList.length){list.innerHTML='<p style="font-size:13px;color:var(--text3)">No one added yet.</p>';return;}
+  list.innerHTML=accessList.map((a,i)=>`
+    <div class="access-item">
+      <div class="avatar">${(a.email||'??').slice(0,2).toUpperCase()}</div>
+      <span class="access-email">${a.email}</span>
+      <span class="role-pill ${a.role==='editor'?'role-editor':'role-viewer'}">${a.role==='editor'?'Editor':'Viewer'}</span>
+      ${i>0?`<button class="btn-danger-sm" onclick="removeAccess(${i})">✕</button>`:'<div style="width:30px"></div>'}
+    </div>`).join('');
+}
+
+async function addAccess(){
+  const email=gv('a-email'), role=document.getElementById('a-role').value;
+  if(!email||!email.includes('@')){showAccessMsg('Enter a valid email.','error');return;}
+  if(accessList.find(a=>a.email===email)){showAccessMsg('Already added.','error');return;}
+  if(supabase){
+    await supabase.from('user_roles').insert({email,role,created_at:new Date().toISOString()});
+    await loadAccessList();
+  } else {
+    accessList.push({email,role,id:Date.now()});
+    renderAccessList();
+  }
+  document.getElementById('a-email').value='';
+  showAccessMsg(`${email} added as ${role}.`,'success');
+}
+
+function showAccessMsg(msg,type){
+  const el=document.getElementById('access-msg');
+  el.textContent=msg; el.style.color=type==='success'?'var(--success)':'var(--danger)'; el.style.display='block';
+  setTimeout(()=>el.style.display='none',3000);
+}
+
+function removeAccess(i){
+  accessList.splice(i,1);
+  renderAccessList();
+}
+
+// ── TABS ─────────────────────────────────────────────────────
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelector(`.tab[onclick="switchTab('${tab}')"]`).classList.add('active');
+  document.getElementById('page-'+tab).classList.add('active');
+  if(tab==='dashboard') renderDashboard();
+  if(tab==='access'){loadAccessList();}
+  if(tab==='entry'&&appData.companies?.length) applyData(appData);
+}
+</script>
+</body>
+</html>
